@@ -23,6 +23,46 @@ target_compile_features(libsqdb PUBLIC cxx_std_17)
 # that public.
 target_include_directories(
   libsqdb
-  PRIVATE include
-  PUBLIC ${CMAKE_SOURCE_DIR}/include
+  # Here we employ generator expressions to help us determine where to look for
+  # public headers. This matters if the user is using an installed version vs
+  # the direct source tree.
+  PUBLIC
+    # If the user is accessing an installed version of libsqdb, the public
+    # headers live in the include directory relative to the install location.
+    $<INSTALL_INTERFACE:include>
+    # If the user is using a version in the build tree, then we should use
+    # include as found in the source tree For example: building the sqdb
+    # executable directly
+    $<BUILD_INTERFACE:${CMAKE_SOURCE_DIR}/include>
+  PRIVATE
+    ${CMAKE_SOURCE_DIR}/src/include
+)
+
+# GNUInstallDirs module contains variables that specify common installation
+# directories. For example: /include for headers and /lib for libraries.
+include(GNUInstallDirs)
+
+# Using GNUInstallDirs, we create an export target sqdb-targets with info about
+# where to install the different components of the project.
+install(
+  TARGETS libsqdb
+  EXPORT sqdb-targets
+  LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+  ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+  RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+  INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+)
+
+# Install the public headers.
+install(
+  DIRECTORY ${PROJECT_SOURCE_DIR}/include/
+  DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+)
+
+# This makes sqdb importable by other CMake projects.
+install(
+  EXPORT sqdb-targets
+  FILE sqdb-config.cmake
+  NAMESPACE sqdb::
+  DESTINATION ${CMAKE_INSTALL_DIR}/cmake/sqdb
 )
