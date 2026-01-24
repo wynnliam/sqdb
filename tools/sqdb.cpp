@@ -1,13 +1,16 @@
 #include <libsqdb/libsqdb.h>
 
+#include <algorithm>
 #include <editline/readline.h>
 #include <iostream>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <sys/ptrace.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <vector>
 
 namespace {
   pid_t attach(int argc, const char** argv) {
@@ -78,8 +81,65 @@ namespace {
     return pid;
   }
 
+  std::vector<std::string> split(std::string_view str, char delimiter) {
+    std::string item;
+    std::vector<std::string> out;
+    std::stringstream ss{ std::string(str) };
+
+    out = {};
+
+    while (std::getline(ss, item, delimiter)) {
+      out.push_back(item);
+    }
+
+    return out;
+  }
+
+  bool is_prefix(std::string_view str, std::string_view of) {
+    if (str.size() > of.size()) {
+      return false;
+    }
+
+    return std::equal(str.begin(), str.end(), of.begin());
+  }
+
+  void resume(pid_t pid) {
+    long ptrace_result;
+
+    ptrace_result = ptrace(PTRACE_CONT, pid, NULL, NULL);
+    if (ptrace_result < 0) {
+      std::perror("could not continue");
+      std::exit(-1);
+    }
+  }
+
+  void wait_on_signal(pid_t pid) {
+    int wait_options;
+    pid_t wait_result;
+    int wait_status;
+
+    wait_options = 0;
+    wait_result = waitpid(pid, &wait_status, wait_options);
+
+    if (wait_result < 0) {
+      std::perror("waitpid failed");
+      std::exit(-1);
+    }
+  }
+
   void handle_command(pid_t pid, std::string_view line) {
-    std::cout << line << std::endl;
+    std::vector<std::string> args;
+    std::string command;
+
+    args = split(line, ' ');
+    command = args[0];
+
+    if (is_prefix(command, "continue")) {
+      resume(pid);
+      wait_on_signal(pid);
+    } else {
+      std::cerr << "unknown command: " << command << std::endl;
+    }
   }
 }
 
@@ -113,6 +173,11 @@ int main(int argc, const char** argv) {
 
   //
   // Capture the debugee PID and attach to it.
+  //
+  // When a process is marked as traced, the OS will pause it. However, as the
+  // debugger, we don't actually know it is paused. We cannot assume it is
+  // instant. The OS provides waitpid to pause this program until we know the
+  // traced program is totally paused.
   //
 
   std::cout << "loading target process..." << std::endl;
