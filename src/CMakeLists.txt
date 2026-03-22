@@ -1,5 +1,5 @@
 # Creates a single target called "libsqdb" with a single source file libsqdb.cpp
-add_library(libsqdb libsqdb.cpp)
+add_library(libsqdb process.cpp)
 # What I think is going on here is we make what is basically an alias for
 # libsqdb that we call "sqdb::libsqdb". This is a good practice since it
 # prevents collisions in names.

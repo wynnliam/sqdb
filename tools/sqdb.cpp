@@ -1,3 +1,5 @@
+// Liam Wynn, 12-30-2025, Squanto's Debugger
+
 #include <libsqdb/libsqdb.h>
 
 #include <algorithm>
@@ -46,7 +48,6 @@ namespace {
         std::perror("could not attach");
         return -1;
       }
-
     } else {
       // Passing program name.
 
@@ -95,6 +96,7 @@ namespace {
     return out;
   }
 
+  // TODO: Can these be made constant?
   bool is_prefix(std::string_view str, std::string_view of) {
     if (str.size() > of.size()) {
       return false;
@@ -188,6 +190,7 @@ int main(int argc, const char** argv) {
   wait_result = waitpid(pid, &wait_status, wait_options);
   if (wait_result < 0) {
     std::perror("waitpid failed");
+    return -1;
   }
 
   std::cout << "got the target process" << std::endl;
